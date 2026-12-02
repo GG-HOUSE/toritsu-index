@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地図記号フラッシュカード</title>
+<style>
+  :root{
+    --bg:#1E1E1E; --panel:#2a2a2a; --line:#3a3a3a; --text:#f0f0f0; --muted:#a0a0a0;
+    --accent:#4fa3ff; --ok:#3ecf7a; --ng:#ff6b6b; --warn:#ffc04d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","Hiragino Sans","Meiryo",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:16px;gap:12px}
+  h1{font-size:18px;margin:0;color:var(--muted);font-weight:600}
+  main{width:100%;max-width:900px;padding:0 16px 32px;flex:1;display:flex;flex-direction:column;gap:16px}
+  .screen{display:none;flex-direction:column;gap:16px}
+  .screen.active{display:flex}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  button{font:inherit;border:none;border-radius:10px;padding:14px 22px;font-size:18px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .primary{background:var(--accent);color:#06121f}
+  .secondary{background:#444;color:var(--text)}
+  .next{background:var(--warn);color:#2a1d00;font-size:22px;padding:18px}
+  .micbtn{background:#444;color:var(--text);font-size:20px;padding:16px}
+  .micbtn.on{background:var(--ng);color:#fff}
+  .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .progress{font-size:20px;color:var(--muted)}
+  .progress b{color:var(--text);font-size:26px}
+  .bar{height:10px;background:#333;border-radius:6px;overflow:hidden}
+  .bar>div{height:100%;background:var(--accent);transition:width .2s}
+  .card{background:#fafafa;color:#111;border-radius:18px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;transition:transform .15s, box-shadow .15s;cursor:pointer}
+  .card img,.card svg{width:min(220px,55vw);height:min(220px,55vw);object-fit:contain}
+  .card.ok{box-shadow:0 0 0 6px var(--ok)}
+  .card.ng{box-shadow:0 0 0 6px var(--ng)}
+  .card.flip{transform:scale(.97)}
+  .cat{font-size:14px;color:#777}
+  .heard{min-height:56px;font-size:22px;padding:14px 18px;border-radius:12px;background:#141414;border:1px solid var(--line)}
+  .heard .label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+  .feedback{min-height:28px;font-size:18px;font-weight:700}
+  .answer{display:none;background:#141414;border:1px solid var(--line);border-radius:12px;padding:16px;gap:10px;flex-direction:column}
+  .answer.show{display:flex}
+  .answer .name{font-size:30px;font-weight:800}
+  .answer .tip{font-size:16px;line-height:1.7}
+  .pairs{display:flex;flex-wrap:wrap;gap:10px}
+  .pair{display:flex;align-items:center;gap:10px;background:#2f2a1a;border:1px solid #6b5a2a;border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.5;flex:1 1 260px}
+  .pair .thumb{background:#fafafa;border-radius:8px;width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center}
+  .pair .thumb img,.pair .thumb svg{width:46px;height:46px;object-fit:contain}
+  .pair b{color:var(--warn)}
+  .mic{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;white-space:nowrap}
+  .dot{width:12px;height:12px;border-radius:50%;background:#555}
+  .dot.on{background:var(--ng);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .hint{color:var(--muted);font-size:14px;line-height:1.7}
+  .big{font-size:48px;font-weight:800;text-align:center}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  label.opt{display:flex;gap:8px;align-items:center;color:var(--text);font-size:16px;cursor:pointer}
+  fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+  legend{color:var(--muted);font-size:14px;padding:0 6px}
+  .warnbox{background:#3a2a10;border:1px solid var(--warn);color:var(--warn);padding:12px;border-radius:10px;display:none}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:middle}
+  th{color:var(--muted);font-weight:600}
+  td.sym{width:60px}
+  td.sym span{background:#fafafa;border-radius:6px;display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center}
+  td.sym img,td.sym svg{width:36px;height:36px;object-fit:contain}
+  .r-ok{color:var(--ok);font-weight:700}
+  .r-ng{color:var(--ng);font-weight:700}
+  .cmt{color:var(--muted);font-size:14px}
+  .tablewrap{overflow-x:auto}
+  footer{color:#777;font-size:12px;padding:12px 16px 24px;text-align:center;line-height:1.6}
+  footer a{color:#8ab4f8}
+  @media (max-width:600px){.card{min-height:240px}.big{font-size:38px}}
+</style>
+</head>
+<body>
+<header><h1>地図記号フラッシュカード（都立入試対策）</h1><span class="mic"><span class="dot" id="micDot"></span><span id="micText">マイク停止中</span></span></header>
+<main>
+
+  <section class="screen active" id="startScreen">
+    <div class="panel">
+      <div class="big">地図記号フラッシュカード</div>
+      <p class="hint" style="text-align:center">真ん中に出る地図記号の名前を<b>声で</b>答えてください（例:「神社」「郵便局」）。<br>
+      言い終わったら「回答終了 → 答え合わせ」を押すと判定され、答えと見分け方が出ます。もう一度押すと次のカードへ（スペースキーでも可）。<br>
+      言い間違えたときは「言い直し」で回答を消せます。</p>
+      <div class="warnbox" id="noSpeech">このブラウザは音声認識に対応していません。iPhoneは Safari、それ以外は Google Chrome で開いてください。</div>
+      <fieldset style="margin-top:12px">
+        <legend>出題範囲</legend>
+        <div class="row" style="gap:20px">
+          <label class="opt"><input type="checkbox" class="catChk" value="建物" checked> 建物系</label>
+          <label class="opt"><input type="checkbox" class="catChk" value="土地の使い方" checked> 土地の使い方</label>
+          <label class="opt"><input type="checkbox" class="catChk" value="その他" checked> その他</label>
+        </div>
+        <label class="opt"><input type="checkbox" id="optPairs"> まぎらわしい記号だけ（寺と神社、郵便局と交番、果樹園と茶畑 など）</label>
+      </fieldset>
+      <p class="hint" id="countLine" style="text-align:center;margin:12px 0 0"></p>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="primary" id="startBtn">🎤 マイクの準備</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="readyScreen">
+    <div class="panel" style="text-align:center">
+      <div class="big">準備</div>
+      <p class="hint" id="readyMsg" style="font-size:18px">マイクの使用を「許可」してください…</p>
+      <button class="primary" id="goBtn" style="font-size:26px;padding:18px 48px" disabled>▶ スタート</button>
+    </div>
+  </section>
+
+  <section class="screen" id="quizScreen">
+    <div class="topbar">
+      <div class="progress"><b id="pos">1</b> ／ <span id="total">0</span> 枚目</div>
+      <div class="progress">正解 <b id="score">0</b></div>
+    </div>
+    <div class="bar"><div id="bar" style="width:0%"></div></div>
+    <div class="card" id="card"><div id="symbol"></div><div class="cat" id="cat"></div></div>
+    <div class="heard"><span class="label">聞き取った回答</span><span id="heard"></span></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="answer" id="answer">
+      <div class="name" id="ansName"></div>
+      <div class="tip" id="ansTip"></div>
+      <div class="pairs" id="ansPairs"></div>
+    </div>
+    <button class="micbtn" id="micBtn">🎤 マイク OFF（タップでON）</button>
+    <button class="next" id="nextBtn">回答終了 → 答え合わせ</button>
+    <button class="secondary" id="clearBtn">↺ 言い直し（回答を消す）</button>
+    <div class="row"><button class="secondary" id="stopBtn">中止して結果を見る</button></div>
+  </section>
+
+  <section class="screen" id="resultScreen">
+    <div class="panel">
+      <div class="big"><span id="finalScore">0</span> ／ <span id="finalTotal">0</span> 問正解</div>
+      <p class="hint" style="text-align:center" id="finalSub"></p>
+      <div class="row" style="justify-content:center">
+        <button class="primary" id="retryBtn">✗ 間違えたカードだけもう一度</button>
+        <button class="secondary" id="againBtn">最初から</button>
+      </div>
+    </div>
+    <div class="panel tablewrap">
+      <table>
+        <thead><tr><th>記号</th><th>正解</th><th>あなたの回答</th><th>判定</th><th>コメント</th></tr></thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>地図記号の画像は <a href="https://www.gsi.go.jp/kohokocho/map-sign-tizukigou-2022-itiran.html" target="_blank" rel="noopener">国土地理院「地図記号一覧」</a> の画像を加工（名前部分を切り取り）して作成。工場の記号のみ自作。</footer>
+
+<script>
+/* =========================================================
+   カードデータ
+   id:    画像ファイル名（sym/ID.png）
+   name:  正解として表示する名前
+   say:   声の回答として認める言い方（長いものから順に照合）
+   exact: 回答全体がこれと一致したときだけ認める短い言い方
+   tip:   由来・覚え方
+   new:   新しい記号の注意書き
+   ========================================================= */
+const CARDS = [
+  // ---- 建物系 ----
+  {id:"gakko", cat:"建物", name:"小・中学校", say:["小中学校","小学校","中学校","学校","がっこう"],
+   tip:"「文」の字の形。"},
+  {id:"koko", cat:"建物", name:"高等学校", say:["高等学校","高校","こうこう"],
+   tip:"「文」を○で囲む。○がなければ小・中学校。"},
+  {id:"byoin", cat:"建物", name:"病院", say:["病院","びょういん"],
+   tip:"旧陸軍の衛生隊のしるし（十字）を盾の形で囲んだもの。"},
+  {id:"yubin", cat:"建物", name:"郵便局", say:["郵便局","郵便","ゆうびん"],
+   tip:"〒（郵便のマーク）を○で囲む。"},
+  {id:"koban", cat:"建物", name:"交番", say:["交番","こうばん"],
+   tip:"警棒を2本交差させた「×」。○で囲まない。"},
+  {id:"keisatsu", cat:"建物", name:"警察署", say:["警察署","警察","けいさつ"],
+   tip:"交番の「×」を○で囲むと警察署。"},
+  {id:"shobo", cat:"建物", name:"消防署", say:["消防署","消防","しょうぼう"],
+   tip:"昔、火事のときに使った道具「さすまた」の形。"},
+  {id:"shiyakusho", cat:"建物", name:"市役所", say:["市役所","区役所","しやくしょ"],
+   tip:"二重丸（◎）。東京23区の区役所もこの記号。"},
+  {id:"choson", cat:"建物", name:"町村役場", say:["町村役場","町役場","村役場","役場","やくば"],
+   tip:"一重の○。二重丸（◎）なら市役所。"},
+  {id:"jinja", cat:"建物", name:"神社", say:["神社","じんじゃ","鳥居"],
+   tip:"神社の入口にある「鳥居」の形。"},
+  {id:"tera", cat:"建物", name:"寺院（寺）", say:["寺院","お寺","寺","てら"],
+   tip:"仏教で使われる「卍（まんじ）」の形。"},
+  {id:"toshokan", cat:"建物", name:"図書館", say:["図書館","としょかん"],
+   tip:"本を開いた形。"},
+  {id:"hakubutsukan", cat:"建物", name:"博物館（美術館）", say:["博物館","美術館","はくぶつかん"],
+   tip:"柱と三角屋根のある博物館・美術館の建物の形。"},
+  {id:"rojin", cat:"建物", name:"老人ホーム", say:["老人ホーム","ろうじんホーム","老人ほーむ","ろうじんほーむ"],
+   tip:"建物の中に「つえ」。全国の小・中学生から募集したデザインがもと。",
+   new:"2006年（平成18年）にできた新しい記号。出題されやすい！"},
+
+  // ---- 土地の使い方 ----
+  {id:"ta", cat:"土地の使い方", name:"田", say:["田んぼ","たんぼ","水田","田"], exact:["た"],
+   tip:"稲を刈り取ったあとの切り株の形（2本線）。"},
+  {id:"hatake", cat:"土地の使い方", name:"畑", say:["畑","はたけ"],
+   tip:"植物の芽が出た「双葉」の形。"},
+  {id:"kaju", cat:"土地の使い方", name:"果樹園", say:["果樹園","かじゅえん","果樹"],
+   tip:"りんごやなしなどの「実」を横から見た形。丸が1つで、上に軸（ヘタ）。"},
+  {id:"cha", cat:"土地の使い方", name:"茶畑", say:["茶畑","ちゃばたけ","お茶畑"],
+   tip:"お茶の実を切った断面の形。小さな灰色の点が3つ。"},
+  {id:"koyoju", cat:"土地の使い方", name:"広葉樹林", say:["広葉樹林","広葉樹","こうようじゅ","紅葉樹"],
+   tip:"葉が丸く広がった木（広葉樹）を横から見た形。"},
+  {id:"shinyoju", cat:"土地の使い方", name:"針葉樹林", say:["針葉樹林","針葉樹","しんようじゅ"],
+   tip:"杉などのとがった木（針葉樹）を横から見た形。"},
+  {id:"chikurin", cat:"土地の使い方", name:"竹林", say:["竹林","竹やぶ","ちくりん","たけばやし","竹"],
+   tip:"竹の枝と葉の形。"},
+  {id:"arechi", cat:"土地の使い方", name:"荒地", say:["荒れ地","荒地","あれち"],
+   tip:"草がまばらに生えている様子（長さのちがう線が3本）。"},
+
+  // ---- その他 ----
+  {id:"kojo", cat:"その他", name:"工場", say:["工場","こうじょう","こうば"],
+   tip:"機械の「歯車」の形。※現在の国土地理院の記号一覧からは廃止されたが、教科書や古い地図の問題では出ることがある。"},
+  {id:"hatsuden", cat:"その他", name:"発電所・変電所", say:["発電所","変電所","発電","はつでんしょ"],
+   tip:"歯車と電気回路を組み合わせた形。"},
+  {id:"todai", cat:"その他", name:"灯台", say:["灯台","とうだい","東大"],
+   tip:"灯台を上から見た形と、四方八方に出る光。"},
+  {id:"shiroato", cat:"その他", name:"城跡", say:["城跡","城址","しろあと","お城","城"],
+   tip:"城の石垣やお堀の配置（縄張り）を表した形。"},
+  {id:"onsen", cat:"その他", name:"温泉", say:["温泉","おんせん"],
+   tip:"湯つぼと、立ちのぼる湯気の形。"},
+  {id:"kinenhi", cat:"その他", name:"記念碑", say:["記念碑","きねんひ","石碑"],
+   tip:"石碑を横から見た形。中に線はない。"},
+  {id:"denshohi", cat:"その他", name:"自然災害伝承碑", say:["自然災害伝承碑","災害伝承碑","伝承碑","でんしょうひ"],
+   tip:"記念碑の記号に、碑文を表す縦線を1本加えた形。過去の津波・洪水・土砂災害などを伝える石碑。",
+   new:"2019年にできた新しい記号。出題されやすい！"},
+  {id:"shiseki", cat:"その他", name:"史跡・名勝・天然記念物", say:["史跡名勝天然記念物","天然記念物","史跡","名勝","しせき"],
+   tip:"大きな黒い点が3つ。茶畑（小さな灰色の点3つ）と大きさ・色で見分ける。"},
+];
+
+/* まぎらわしい組み合わせ：[A, B, 見分け方] */
+const PAIRS = [
+  ["jinja","tera","鳥居の形＝<b>神社</b>、卍（まんじ）＝<b>寺</b>。"],
+  ["yubin","koban","〒を○で囲む＝<b>郵便局</b>、警棒の×＝<b>交番</b>。"],
+  ["kaju","cha","丸が1つ＋上に軸＝<b>果樹園</b>（実）、点が3つ＝<b>茶畑</b>（茶の実の断面）。"],
+  ["kaju","koyoju","軸が上に出る＝<b>果樹園</b>（実）、幹が横に出る＝<b>広葉樹林</b>（木）。"],
+  ["koban","keisatsu","×だけ＝<b>交番</b>、×を○で囲む＝<b>警察署</b>。"],
+  ["shiyakusho","choson","二重丸◎＝<b>市役所</b>、一重丸○＝<b>町村役場</b>。"],
+  ["gakko","koko","文だけ＝<b>小・中学校</b>、文を○で囲む＝<b>高等学校</b>。"],
+  ["kinenhi","denshohi","中に線なし＝<b>記念碑</b>、縦線1本あり＝<b>自然災害伝承碑</b>。"],
+  ["cha","shiseki","小さな灰色の点3つ＝<b>茶畑</b>、大きな黒い点3つ＝<b>史跡・名勝・天然記念物</b>。"],
+  ["koyoju","shinyoju","丸い葉＝<b>広葉樹林</b>、とがった形＝<b>針葉樹林</b>。"],
+  ["ta","arechi","同じ長さの2本線＝<b>田</b>、長さのちがう3本線＝<b>荒地</b>。"],
+  ["kojo","hatsuden","歯車だけ＝<b>工場</b>、歯車＋電気回路＝<b>発電所</b>。"],
+];
+
+const BY_ID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
+const PAIR_IDS = new Set(PAIRS.flat().filter(x=>BY_ID[x]));
+
+/* 工場（旧記号）は自作SVG：歯車 */
+function gearSVG(){
+  const n=8, R=40, r=31, cx=50, cy=50; let d="";
+  for(let i=0;i<n;i++){
+    const a=i*2*Math.PI/n, w=Math.PI/n*0.55;
+    const pts=[[r,a-w*1.6],[R,a-w],[R,a+w],[r,a+w*1.6]];
+    pts.forEach(([rr,aa],k)=>{ d += (i===0&&k===0?"M":"L") + (cx+rr*Math.cos(aa)).toFixed(2)+","+(cy+rr*Math.sin(aa)).toFixed(2)+" "; });
+  }
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="地図記号"><path d="${d}Z" fill="none" stroke="#222" stroke-width="5" stroke-linejoin="round"/></svg>`;
+}
+// 表示倍率：茶畑は点が小さい記号なので、史跡・名勝・天然記念物と大きさの違いがわかるよう小さく表示する
+const SCALE = {cha:0.45};
+function symHTML(id){
+  if(id==="kojo") return gearSVG();
+  const s = SCALE[id] ? ` style="transform:scale(${SCALE[id]})"` : "";
+  return `<img src="sym/${id}.png" alt="地図記号"${s}>`;
+}
+
+/* ---------- 判定 ---------- */
+function norm(s){
+  return s.replace(/[\s、。．，.,!?！？「」]/g,"")
+          .replace(/(です|でした|だと思います|と思います|かな|ですか|の記号|記号)$/g,"")
+          .replace(/^(えっと|えーと|えー|あの|うーん|答えは)/,"");
+}
+// 回答に含まれる中で一番長い言い方を探し、どのカードの名前を言ったかを決める
+function detect(text){
+  const s = norm(text);
+  if(!s) return null;
+  let best=null, bestLen=0;
+  for(const c of CARDS){
+    for(const w of c.say){ if(s.includes(w) && w.length>bestLen){ best=c; bestLen=w.length; } }
+    for(const w of (c.exact||[])){ if(s===w && w.length>bestLen){ best=c; bestLen=w.length; } }
+  }
+  return best;
+}
+function judge(heard, card){
+  if(!norm(heard)) return {ok:false, reason:"無回答"};
+  const said = detect(heard);
+  if(said===card) return {ok:true};
+  if(said) return {ok:false, reason:`「${said.name}」ではありません`};
+  return {ok:false, reason:"記号の名前が聞き取れなかった／ちがう答え"};
+}
+
+/* ---------- 状態 ---------- */
+const $ = id => document.getElementById(id);
+let deck=[], idx=0, score=0, log=[], running=false, heardText="", revealed=false;
+
+function show(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active", s.id===id)); }
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function selectedCards(){
+  const cats = [...document.querySelectorAll(".catChk")].filter(x=>x.checked).map(x=>x.value);
+  return CARDS.filter(c=>cats.includes(c.cat) && (!$("optPairs").checked || PAIR_IDS.has(c.id)));
+}
+function updateCount(){
+  const n = selectedCards().length;
+  $("countLine").textContent = `出題数: ${n}枚`;
+  $("startBtn").disabled = n===0;
+}
+document.querySelectorAll(".catChk,#optPairs").forEach(x=>x.onchange=updateCount);
+updateCount();
+
+// ① マイクの準備
+let nextDeck = null;
+function prepare(cards){
+  nextDeck = cards || selectedCards();
+  if(!nextDeck.length) return;
+  show("readyScreen");
+  $("goBtn").disabled = true;
+  if(!SR){
+    $("readyMsg").textContent = "このブラウザは音声認識に対応していません。答えを見ながらボタン操作で進められます。";
+    $("goBtn").disabled = false;
+    return;
+  }
+  if(micOn){ onMicReady(); return; }
+  $("readyMsg").textContent = "マイクの使用を「許可」してください…";
+  startRec();
+}
+function onMicReady(){
+  if(running) return;
+  $("readyMsg").textContent = "🎤 マイクの準備ができました。スタートを押してください。";
+  $("goBtn").disabled = false;
+}
+// ② スタート
+function go(){
+  deck = shuffle(nextDeck); idx=0; score=0; log=[]; running=true;
+  $("score").textContent=0; $("total").textContent=deck.length;
+  show("quizScreen");
+  showCard();
+  ensureMic();
+}
+function showCard(){
+  const c = deck[idx];
+  $("symbol").innerHTML = symHTML(c.id);
+  $("cat").textContent = c.cat;
+  $("card").classList.remove("ok","ng");
+  $("pos").textContent = idx+1;
+  $("bar").style.width = (idx/deck.length*100)+"%";
+  $("answer").classList.remove("show");
+  $("nextBtn").textContent = "回答終了 → 答え合わせ";
+  revealed=false;
+  clearAnswer();
+}
+function setHeard(t){ heardText=t; $("heard").textContent=t; }
+function setFeedback(t, ok){ $("feedback").textContent = t; $("feedback").style.color = ok ? "var(--ok)" : "var(--ng)"; }
+
+// 1回目：判定して答えを表示 ／ 2回目：次のカード
+function advance(){
+  if(!running) return;
+  if(revealed){
+    idx++;
+    if(idx>=deck.length) finish(); else showCard();
+    return;
+  }
+  revealed = true;
+  const c = deck[idx];
+  const r = judge(heardText, c);
+  log.push({card:c, heard:heardText, ok:r.ok, reason:r.reason||""});
+  if(r.ok){ score++; $("score").textContent=score; }
+  $("card").classList.add(r.ok?"ok":"ng","flip");
+  setTimeout(()=>$("card").classList.remove("flip"),150);
+  setFeedback(r.ok ? "○ 正解！" : "× " + r.reason, r.ok);
+  revealAnswer(c);
+  $("nextBtn").textContent = idx+1>=deck.length ? "結果を見る" : "次のカードへ →";
+}
+function revealAnswer(c){
+  $("ansName").textContent = c.name;
+  $("ansTip").innerHTML = esc(c.tip) + (c.new ? `<br><span style="color:var(--warn);font-weight:700">★ ${esc(c.new)}</span>` : "");
+  $("ansPairs").innerHTML = PAIRS.filter(p=>p[0]===c.id||p[1]===c.id).map(p=>{
+    const mate = BY_ID[p[0]===c.id ? p[1] : p[0]];
+    return `<div class="pair"><div class="thumb">${symHTML(mate.id)}</div><div>まぎらわしい: <b>${esc(mate.name)}</b><br>${p[2]}</div></div>`;
+  }).join("");
+  $("answer").classList.add("show");
+}
+function finish(){
+  if(!running) return;
+  running=false; stopRec();
+  $("finalScore").textContent = score;
+  $("finalTotal").textContent = log.length;
+  const wrong = log.filter(r=>!r.ok);
+  $("finalSub").textContent = wrong.length ? `間違えたカード: ${wrong.length}枚` : (log.length ? "全問正解！" : "");
+  $("retryBtn").style.display = wrong.length ? "" : "none";
+  $("resultBody").innerHTML = log.map(r=>
+    `<tr><td class="sym"><span>${symHTML(r.card.id)}</span></td><td>${esc(r.card.name)}</td>
+     <td>${esc(r.heard)||'<span style="color:#777">（無回答）</span>'}</td>
+     <td class="${r.ok?'r-ok':'r-ng'}">${r.ok?'○':'×'}</td>
+     <td class="cmt">${r.ok?'':esc(r.reason)}</td></tr>`).join("");
+  show("resultScreen");
+}
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- 音声認識（英語クイズと同じ方式・日本語） ----------
+   「答え合わせ」を押すまで聞き続け、途切れても回答をつなげていく。 */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null, fullText="", baseLen=0, committed="", micWanted=false, micOn=false;
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+if(!SR) $("noSpeech").style.display="block";
+
+function sessionPart(){ return (fullText.length >= baseLen ? fullText.slice(baseLen) : "").trim(); }
+function refreshAnswer(){ setHeard([committed, sessionPart()].filter(Boolean).join(" ")); }
+function clearAnswer(){ committed=""; baseLen=fullText.length; setHeard(""); setFeedback(""); }
+
+function startRec(){
+  if(!SR) return;
+  micWanted = true;
+  if(rec && micOn) return;
+  if(!rec) createRec();
+  fullText=""; baseLen=0;
+  try{ rec.start(); }catch(_){}
+}
+function createRec(){
+  rec = new SR();
+  // AndroidのChromeは continuous モードが不安定なため、1発話ずつ認識して自動で再開する
+  rec.lang="ja-JP"; rec.continuous=!IS_ANDROID; rec.interimResults=true; rec.maxAlternatives=1;
+  rec.onresult = e => {
+    let full="";
+    for(let i=0;i<e.results.length;i++) full += e.results[i][0].transcript + " ";
+    fullText = full;
+    if(running && !revealed) refreshAnswer();
+  };
+  rec.onstart = ()=>{ setMic(true); onMicReady(); };
+  rec.onend = ()=>{
+    if(running && !revealed){ const p = sessionPart(); if(p) committed = [committed, p].filter(Boolean).join(" "); }
+    fullText=""; baseLen=0;
+    setMic(false);
+    if(micWanted) setTimeout(()=>{ if(micWanted && !micOn){ try{rec.start();}catch(_){} } }, 150);
+  };
+  rec.onerror = e => {
+    let msg="";
+    if(e.error==="not-allowed" || e.error==="service-not-allowed") msg="マイクが許可されていません。ブラウザの設定でマイクを許可してから、ページを再読み込みしてください。";
+    else if(e.error==="audio-capture") msg="マイクが見つかりません。他のアプリがマイクを使っていないか確認してください。";
+    if(!msg) return;
+    micWanted=false; setMic(false);
+    if(running) setFeedback(msg); else { $("readyMsg").textContent = msg; $("goBtn").disabled = false; }
+  };
+}
+function stopRec(){ micWanted=false; if(rec){ try{rec.abort();}catch(_){} } setMic(false); fullText=""; baseLen=0; }
+// iPhoneでは画面タップ（ユーザー操作）からでないとマイクを再開できないことがあるため、ボタン操作時に再開を試みる
+function ensureMic(){ if(rec && micWanted && !micOn){ try{rec.start();}catch(_){} } }
+function setMic(on){
+  micOn = on;
+  $("micDot").classList.toggle("on",on); $("micText").textContent = on?"聞き取り中":"マイク停止中";
+  $("micBtn").classList.toggle("on", micWanted);
+  $("micBtn").textContent = micWanted ? "🎤 マイク ON（タップでOFF）" : "🎤 マイク OFF（タップでON）";
+}
+
+/* ---------- ボタン ---------- */
+$("startBtn").onclick = ()=>prepare();
+$("goBtn").onclick = go;
+$("againBtn").onclick = ()=>{ show("startScreen"); };
+$("retryBtn").onclick = ()=>prepare(log.filter(r=>!r.ok).map(r=>r.card));
+$("micBtn").onclick = ()=>{ if(micWanted){ stopRec(); } else { setFeedback(""); startRec(); setMic(micOn); } };
+$("nextBtn").onclick = ()=>{ if(running){ advance(); ensureMic(); } };
+$("clearBtn").onclick = ()=>{ if(running && !revealed){ clearAnswer(); ensureMic(); } };
+$("card").onclick = ensureMic;
+$("stopBtn").onclick = ()=>{ if(log.length) finish(); else { running=false; stopRec(); show("startScreen"); } };
+document.addEventListener("keydown", e=>{ if(running && (e.code==="Space"||e.code==="Enter")){ e.preventDefault(); $("nextBtn").click(); } });
+</script>
+</body>
+</html>
